@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>J2ME Pro Console</title>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; outline: none; }
+        body {
+            background: #0a0a0a; color: #fff;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; margin: 0; font-family: 'Segoe UI', sans-serif; overflow: hidden;
+        }
+        #viewport {
+            width: 240px; height: 320px;
+            background: #000; border: 2px solid #222;
+            border-bottom: 4px solid #8b0000; border-radius: 8px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.9);
+            margin-bottom: 25px; position: relative;
+        }
+        iframe { width: 100%; height: 100%; border: none; pointer-events: auto; }
+        .controls { display: grid; grid-template-columns: repeat(3, 70px); gap: 12px; }
+        .btn {
+            background: #151515; border: 1px solid #333; color: #666;
+            height: 70px; border-radius: 15px; font-size: 24px;
+            display: flex; align-items: center; justify-content: center;
+            user-select: none; cursor: pointer; transition: 0.1s;
+        }
+        .btn:active { background: #8b0000; color: #fff; transform: scale(0.9); border-color: #ff4444; }
+        .btn-soft { height: 35px; width: 75px; font-size: 11px; text-transform: uppercase; background: #111; }
+        .btn-ok { background: #222; border-radius: 50%; color: #888; border: 2px solid #444; }
+        #status { margin-top: 20px; font-size: 10px; color: #333; letter-spacing: 2px; transition: 0.3s; }
+    </style>
+</head>
+<body>
+
+    <div id="viewport">
+        <iframe id="j2me-engine" src="engine/run.html?v=5000"></iframe>
+    </div>
+
+    <div style="display: flex; gap: 75px; margin-bottom: 15px;">
+        <div class="btn btn-soft" onpointerdown="trigger(event, 81, 'q')">Soft 1</div>
+        <div class="btn btn-soft" onpointerdown="trigger(event, 87, 'w')">Soft 2</div>
+    </div>
+
+    <div class="controls">
+        <div></div><div class="btn" onpointerdown="trigger(event, 38, 'ArrowUp')">▲</div><div></div>
+        <div class="btn" onpointerdown="trigger(event, 37, 'ArrowLeft')">◀</div>
+        <div class="btn btn-ok" onpointerdown="trigger(event, 13, 'Enter')">OK</div>
+        <div class="btn" onpointerdown="trigger(event, 39, 'ArrowRight')">▶</div>
+        <div></div><div class="btn" onpointerdown="trigger(event, 40, 'ArrowDown')">▼</div><div></div>
+    </div>
+
+    <div id="status">SISTEMA ONLINE</div>
+
+    <script>
+        // --- PARTE 1: Controles do Gamepad ---
+        const engine = document.getElementById('j2me-engine');
+
+        function trigger(e, keyCode, keyName) {
+            e.preventDefault();
+
+            try {
+                const win = engine.contentWindow;
+                const doc = engine.contentDocument || win.document;
+
+                // Força o foco no motor e no canvas interno
+                win.focus();
+                const canvas = doc.querySelector('canvas');
+                if (canvas) canvas.focus();
+
+                const options = {
+                    key: keyName, code: keyName, keyCode: keyCode, which: keyCode,
+                    bubbles: true, cancelable: true, view: win
+                };
+
+                const down = new KeyboardEvent('keydown', options);
+                const up = new KeyboardEvent('keyup', options);
+
+                // Disparo em cascata
+                win.dispatchEvent(down);
+                doc.dispatchEvent(down);
+                if (canvas) canvas.dispatchEvent(down);
+
+                setTimeout(() => {
+                    win.dispatchEvent(up);
+                    doc.dispatchEvent(up);
+                    if (canvas) canvas.dispatchEvent(up);
+                }, 80);
+            } catch (err) {
+                console.log("Erro de foco ou carregamento");
+            }
+        }
+
+        document.addEventListener('pointerdown', () => {
+            if(engine.contentWindow) engine.contentWindow.focus();
+        });
+
+        // Estilização do motor ao carregar
+        engine.onload = () => {
+            try {
+                const d = engine.contentDocument;
+                const s = d.createElement('style');
+                s.innerHTML = "body { background: #000 !important; margin: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 100vh; } canvas { outline: none !important; box-shadow: 0 0 20px rgba(0,0,0,0.5); }";
+                d.head.appendChild(s);
+            } catch(e) {}
+        };
+
+        // --- PARTE 2: Live Reload (A Mágica) ---
+        const socket = new WebSocket('ws://localhost:8081');
+        const statusDiv = document.getElementById('status');
+
+        socket.onmessage = function(event) {
+            if (event.data === 'reload') {
+                console.log('🔄 Recompilado! Injetando cartucho no iframe...');
+                
+                statusDiv.innerText = "INJETANDO NOVO CARTUCHO...";
+                statusDiv.style.color = "#ff4444"; 
+
+                // Dá o reload SÓ no iframe usando a constante correta
+                if(engine) {
+                    engine.src = 'engine/run.html?t=' + new Date().getTime();
+                } else {
+                    window.location.reload();
+                }
+
+                // Volta o texto ao normal após 1 segundo
+                setTimeout(() => {
+                    statusDiv.innerText = "SISTEMA ONLINE (LIVE RELOAD ATIVO)";
+                    statusDiv.style.color = "#333";
+                }, 1000);
+            }
+        };
+
+        socket.onopen = function() {
+            console.log('✅ Conectado ao J2ME Live Reload!');
+            statusDiv.innerText = "SISTEMA ONLINE (LIVE RELOAD ATIVO)";
+        };
+    </script>
+</body>
+</html>

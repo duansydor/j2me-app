@@ -1,0 +1,8 @@
+Manifest-Version: 1.0
+MIDlet-Name: DebugApp
+MIDlet-Version: 1.0
+MIDlet-Vendor: Gemini
+MIDlet-1: DebugApp,, App
+MicroEdition-Configuration: CLDC-1.1
+MicroEdition-Profile: MIDP-2.0
+
